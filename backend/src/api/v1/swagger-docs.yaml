@@ -1,0 +1,412 @@
+# Auth Endpoints
+/api/v1/auth/register:
+  post:
+    tags: [Auth]
+    summary: 用户注册
+    description: 创建新用户账号
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [username, email, password]
+            properties:
+              username:
+                type: string
+                minLength: 3
+                maxLength: 50
+                example: testuser
+              email:
+                type: string
+                format: email
+                example: user@example.com
+              password:
+                type: string
+                minLength: 8
+                pattern: ^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)
+                example: Password123
+    responses:
+      201:
+        description: 注册成功
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                user:
+                  $ref: '#/components/schemas/User'
+                tokens:
+                  type: object
+                  properties:
+                    accessToken: { type: string }
+                    refreshToken: { type: string }
+      400:
+        $ref: '#/components/schemas/Error'
+
+/api/v1/auth/login:
+  post:
+    tags: [Auth]
+    summary: 用户登录
+    description: 使用邮箱和密码登录
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [email, password]
+            properties:
+              email:
+                type: string
+                format: email
+                example: user@example.com
+              password:
+                type: string
+                example: Password123
+    responses:
+      200:
+        description: 登录成功
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                user:
+                  $ref: '#/components/schemas/User'
+                tokens:
+                  type: object
+                  properties:
+                    accessToken: { type: string }
+                    refreshToken: { type: string }
+      401:
+        $ref: '#/components/schemas/Error'
+
+# Albums Endpoints
+/api/v1/albums:
+  get:
+    tags: [Albums]
+    summary: 获取画册列表
+    description: 获取当前用户的画册列表
+    security:
+      - bearerAuth: []
+    parameters:
+      - in: query
+        name: page
+        schema:
+          type: integer
+          default: 1
+      - in: query
+        name: limit
+        schema:
+          type: integer
+          default: 20
+      - in: query
+        name: search
+        schema:
+          type: string
+    responses:
+      200:
+        description: 画册列表
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                albums:
+                  type: array
+                  items:
+                    $ref: '#/components/schemas/Album'
+                total: { type: integer }
+                page: { type: integer }
+                limit: { type: integer }
+
+  post:
+    tags: [Albums]
+    summary: 创建新画册
+    description: 创建一个新的画册
+    security:
+      - bearerAuth: []
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [title]
+            properties:
+              title:
+                type: string
+                example: 我的画册
+              description:
+                type: string
+                example: 这是一个测试画册
+              templateId:
+                type: string
+              isPublic:
+                type: boolean
+                default: false
+    responses:
+      201:
+        description: 画册创建成功
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Album'
+
+/api/v1/albums/{id}:
+  get:
+    tags: [Albums]
+    summary: 获取画册详情
+    security:
+      - bearerAuth: []
+    parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+    responses:
+      200:
+        description: 画册详情
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Album'
+      404:
+        $ref: '#/components/schemas/Error'
+
+  put:
+    tags: [Albums]
+    summary: 更新画册
+    security:
+      - bearerAuth: []
+    parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              title: { type: string }
+              description: { type: string }
+              coverImage: { type: string }
+              isPublic: { type: boolean }
+    responses:
+      200:
+        description: 更新成功
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Album'
+
+  delete:
+    tags: [Albums]
+    summary: 删除画册
+    security:
+      - bearerAuth: []
+    parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+    responses:
+      204:
+        description: 删除成功
+
+# Documents Endpoints
+/api/v1/documents/convert:
+  post:
+    tags: [Documents]
+    summary: 转换文档为画册
+    description: 将Word或PDF文档转换为画册
+    security:
+      - bearerAuth: []
+    requestBody:
+      required: true
+      content:
+        multipart/form-data:
+          schema:
+            type: object
+            required: [file]
+            properties:
+              file:
+                type: string
+                format: binary
+                description: Word (.docx) 或 PDF (.pdf) 文件
+              templateId:
+                type: string
+                description: 使用的模板ID
+              title:
+                type: string
+                description: 画册标题
+    responses:
+      200:
+        description: 转换成功
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                albumId: { type: string }
+                pages: { type: integer }
+                message: { type: string }
+
+# Media Endpoints
+/api/v1/media/upload:
+  post:
+    tags: [Media]
+    summary: 上传媒体文件
+    security:
+      - bearerAuth: []
+    requestBody:
+      required: true
+      content:
+        multipart/form-data:
+          schema:
+            type: object
+            required: [file]
+            properties:
+              file:
+                type: string
+                format: binary
+                description: 图片或视频文件
+              albumId:
+                type: string
+                description: 关联的画册ID
+              pageId:
+                type: string
+                description: 关联的页面ID
+    responses:
+      200:
+        description: 上传成功
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MediaFile'
+
+# AI Endpoints
+/api/v1/ai/enhance:
+  post:
+    tags: [AI]
+    summary: AI内容增强
+    description: 使用AI优化文本或图片
+    security:
+      - bearerAuth: []
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [type]
+            properties:
+              type:
+                type: string
+                enum: [text, image, layout]
+                description: 增强类型
+              content:
+                type: string
+                description: 要增强的内容（文本或图片URL）
+              options:
+                type: object
+                description: 增强选项
+                properties:
+                  style:
+                    type: string
+                    enum: [professional, casual, creative]
+                  tone:
+                    type: string
+                    enum: [formal, friendly, neutral]
+    responses:
+      200:
+        description: 增强成功
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                enhancedContent: { type: string }
+                creditsUsed: { type: integer }
+                remainingCredits: { type: integer }
+
+# Share Endpoints
+/api/v1/share/create:
+  post:
+    tags: [Share]
+    summary: 创建分享链接
+    security:
+      - bearerAuth: []
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [albumId]
+            properties:
+              albumId:
+                type: string
+                format: uuid
+              expiresInDays:
+                type: integer
+                default: 7
+                minimum: 1
+                maximum: 365
+              requirePassword:
+                type: boolean
+                default: false
+              password:
+                type: string
+                description: 访问密码（当requirePassword为true时必填）
+              maxViews:
+                type: integer
+                description: 最大访问次数
+    responses:
+      200:
+        description: 分享链接创建成功
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                shareUrl: { type: string }
+                shareCode: { type: string }
+                expiresAt: { type: string, format: date-time }
+
+/api/v1/share/{code}:
+  get:
+    tags: [Share]
+    summary: 访问分享链接
+    parameters:
+      - in: path
+        name: code
+        required: true
+        schema:
+          type: string
+      - in: header
+        name: X-Share-Password
+        schema:
+          type: string
+        description: 分享密码（如果需要）
+    responses:
+      200:
+        description: 分享内容
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Album'
+      401:
+        description: 需要密码或密码错误
+      404:
+        description: 分享链接不存在或已过期

@@ -1,0 +1,229 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+// T020: User model
+model User {
+  id           String    @id @default(uuid())
+  email        String    @unique
+  username     String    @unique
+  password     String
+  nickname     String?
+  avatar       String?
+  role         Role      @default(USER)
+  vipLevel     VipLevel  @default(FREE)
+  vipExpiry    DateTime?
+  storageUsed  BigInt    @default(0)
+  storageLimit BigInt    @default(104857600) // 100MB for free users
+  aiCredits    Int       @default(10)
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  albums    Album[]
+  media     MediaFile[]
+  shares    Share[]
+  aiTasks   AITask[]
+  payments  Payment[]
+
+  @@index([email])
+  @@index([username])
+  @@index([vipLevel, vipExpiry])
+}
+
+// T021: Album and Page models
+model Album {
+  id          String    @id @default(uuid())
+  userId      String
+  templateId  String?
+  title       String    @db.VarChar(200)
+  description String?   @db.Text
+  coverImage  String?
+  settings    Json      @default("{}")
+  status      AlbumStatus @default(DRAFT)
+  viewCount   Int       @default(0)
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  publishedAt DateTime?
+
+  user     User      @relation(fields: [userId], references: [id])
+  template Template? @relation(fields: [templateId], references: [id])
+  pages    Page[]
+  shares   Share[]
+  aiTasks  AITask[]
+
+  @@index([userId])
+  @@index([status, publishedAt])
+  @@index([templateId])
+}
+
+model Page {
+  id         String   @id @default(uuid())
+  albumId    String
+  orderIndex Int
+  title      String?  @db.VarChar(200)
+  content    String?  @db.Text
+  layout     Json     @default("{}")
+  styles     Json     @default("{}")
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  album Album @relation(fields: [albumId], references: [id], onDelete: Cascade)
+
+  @@index([albumId, orderIndex])
+}
+
+// T022: MediaFile and Template models
+model MediaFile {
+  id           String   @id @default(uuid())
+  userId       String
+  originalName String   @db.VarChar(500)
+  storagePath  String   @db.VarChar(1000)
+  cdnUrl       String?  @db.VarChar(1000)
+  fileType     FileType
+  fileSize     BigInt
+  metadata     Json     @default("{}")
+  createdAt    DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id])
+
+  @@index([userId])
+  @@index([fileType])
+}
+
+model Template {
+  id              String   @id @default(uuid())
+  name            String   @db.VarChar(100)
+  description     String?  @db.Text
+  thumbnail       String?
+  defaultSettings Json
+  layouts         Json
+  isPremium       Boolean  @default(false)
+  usageCount      Int      @default(0)
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  albums Album[]
+
+  @@index([isPremium])
+  @@index([usageCount])
+}
+
+// T023: Share, AITask, and Payment models
+model Share {
+  id            String    @id @default(uuid())
+  albumId       String
+  userId        String
+  shortCode     String    @unique @db.VarChar(20)
+  password      String?   @db.VarChar(50)
+  expiry        DateTime?
+  viewCount     Int       @default(0)
+  maxViews      Int?
+  allowDownload Boolean   @default(false)
+  createdAt     DateTime  @default(now())
+
+  album Album @relation(fields: [albumId], references: [id], onDelete: Cascade)
+  user  User  @relation(fields: [userId], references: [id])
+
+  @@index([shortCode])
+  @@index([albumId])
+  @@index([expiry])
+}
+
+model AITask {
+  id          String     @id @default(uuid())
+  userId      String
+  albumId     String?
+  taskType    TaskType
+  input       Json
+  output      Json?
+  status      TaskStatus @default(PENDING)
+  credits     Int        @default(0)
+  startedAt   DateTime?
+  completedAt DateTime?
+  createdAt   DateTime   @default(now())
+
+  user  User   @relation(fields: [userId], references: [id])
+  album Album? @relation(fields: [albumId], references: [id])
+
+  @@index([userId])
+  @@index([status])
+  @@index([albumId])
+}
+
+model Payment {
+  id        String        @id @default(uuid())
+  userId    String
+  orderId   String        @unique @db.VarChar(100)
+  type      PaymentType
+  amount    Decimal       @db.Decimal(10, 2)
+  status    PaymentStatus @default(PENDING)
+  details   Json
+  createdAt DateTime      @default(now())
+  paidAt    DateTime?
+
+  user User @relation(fields: [userId], references: [id])
+
+  @@index([userId])
+  @@index([orderId])
+  @@index([status])
+}
+
+// Enums
+enum Role {
+  USER
+  ADMIN
+}
+
+enum VipLevel {
+  FREE
+  BASIC
+  PRO
+  ENTERPRISE
+}
+
+enum AlbumStatus {
+  DRAFT
+  PUBLISHED
+  ARCHIVED
+}
+
+enum FileType {
+  IMAGE
+  VIDEO
+  DOCUMENT
+  AUDIO
+}
+
+enum TaskType {
+  ENHANCE
+  GENERATE
+  OPTIMIZE
+}
+
+enum TaskStatus {
+  PENDING
+  PROCESSING
+  COMPLETED
+  FAILED
+}
+
+enum PaymentType {
+  VIP
+  CREDITS
+  STORAGE
+}
+
+enum PaymentStatus {
+  PENDING
+  PAID
+  FAILED
+  REFUNDED
+}

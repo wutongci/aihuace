@@ -1,0 +1,749 @@
+openapi: 3.0.3
+info:
+  title: AI画册系统 API
+  description: AI画册系统的RESTful API规范
+  version: 1.0.0
+  contact:
+    name: API Support
+    email: api@aihuace.com
+
+servers:
+  - url: https://api.aihuace.com/v1
+    description: Production server
+  - url: http://localhost:3000/api/v1
+    description: Development server
+
+security:
+  - bearerAuth: []
+
+paths:
+  /auth/register:
+    post:
+      tags:
+        - Authentication
+      summary: 用户注册
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RegisterRequest'
+      responses:
+        201:
+          description: 注册成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthResponse'
+        400:
+          $ref: '#/components/responses/BadRequest'
+
+  /auth/login:
+    post:
+      tags:
+        - Authentication
+      summary: 用户登录
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginRequest'
+      responses:
+        200:
+          description: 登录成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthResponse'
+        401:
+          $ref: '#/components/responses/Unauthorized'
+
+  /albums:
+    get:
+      tags:
+        - Albums
+      summary: 获取画册列表
+      parameters:
+        - $ref: '#/components/parameters/PageParam'
+        - $ref: '#/components/parameters/LimitParam'
+        - name: status
+          in: query
+          schema:
+            type: string
+            enum: [draft, published, archived]
+      responses:
+        200:
+          description: 画册列表
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AlbumListResponse'
+
+    post:
+      tags:
+        - Albums
+      summary: 创建画册
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateAlbumRequest'
+      responses:
+        201:
+          description: 创建成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AlbumResponse'
+
+  /albums/{albumId}:
+    get:
+      tags:
+        - Albums
+      summary: 获取画册详情
+      parameters:
+        - $ref: '#/components/parameters/AlbumIdParam'
+      responses:
+        200:
+          description: 画册详情
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AlbumDetailResponse'
+        404:
+          $ref: '#/components/responses/NotFound'
+
+    put:
+      tags:
+        - Albums
+      summary: 更新画册
+      parameters:
+        - $ref: '#/components/parameters/AlbumIdParam'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateAlbumRequest'
+      responses:
+        200:
+          description: 更新成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AlbumResponse'
+
+    delete:
+      tags:
+        - Albums
+      summary: 删除画册
+      parameters:
+        - $ref: '#/components/parameters/AlbumIdParam'
+      responses:
+        204:
+          description: 删除成功
+
+  /albums/{albumId}/pages:
+    get:
+      tags:
+        - Pages
+      summary: 获取画册页面列表
+      parameters:
+        - $ref: '#/components/parameters/AlbumIdParam'
+      responses:
+        200:
+          description: 页面列表
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PageListResponse'
+
+    post:
+      tags:
+        - Pages
+      summary: 创建页面
+      parameters:
+        - $ref: '#/components/parameters/AlbumIdParam'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreatePageRequest'
+      responses:
+        201:
+          description: 创建成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PageResponse'
+
+  /albums/{albumId}/share:
+    post:
+      tags:
+        - Sharing
+      summary: 创建分享链接
+      parameters:
+        - $ref: '#/components/parameters/AlbumIdParam'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateShareRequest'
+      responses:
+        201:
+          description: 创建成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ShareResponse'
+
+  /documents/convert:
+    post:
+      tags:
+        - Documents
+      summary: 转换文档为画册
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              properties:
+                file:
+                  type: string
+                  format: binary
+                  description: Word或PDF文件
+                templateId:
+                  type: string
+                  description: 模板ID
+              required:
+                - file
+      responses:
+        201:
+          description: 转换成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AlbumResponse'
+        400:
+          $ref: '#/components/responses/BadRequest'
+
+  /media/upload:
+    post:
+      tags:
+        - Media
+      summary: 上传媒体文件
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              properties:
+                file:
+                  type: string
+                  format: binary
+              required:
+                - file
+      responses:
+        201:
+          description: 上传成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MediaResponse'
+
+  /ai/enhance:
+    post:
+      tags:
+        - AI
+      summary: AI增强内容
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AIEnhanceRequest'
+      responses:
+        200:
+          description: 增强成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AITaskResponse'
+
+  /templates:
+    get:
+      tags:
+        - Templates
+      summary: 获取模板列表
+      parameters:
+        - name: category
+          in: query
+          schema:
+            type: string
+        - name: isPremium
+          in: query
+          schema:
+            type: boolean
+      responses:
+        200:
+          description: 模板列表
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TemplateListResponse'
+
+  /payments/vip:
+    post:
+      tags:
+        - Payments
+      summary: 购买VIP
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateVipPaymentRequest'
+      responses:
+        201:
+          description: 创建支付订单
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaymentResponse'
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
+  parameters:
+    AlbumIdParam:
+      name: albumId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+
+    PageParam:
+      name: page
+      in: query
+      schema:
+        type: integer
+        minimum: 1
+        default: 1
+
+    LimitParam:
+      name: limit
+      in: query
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 100
+        default: 20
+
+  schemas:
+    RegisterRequest:
+      type: object
+      properties:
+        email:
+          type: string
+          format: email
+        username:
+          type: string
+          minLength: 3
+          maxLength: 50
+        password:
+          type: string
+          minLength: 8
+        nickname:
+          type: string
+      required:
+        - email
+        - username
+        - password
+
+    LoginRequest:
+      type: object
+      properties:
+        username:
+          type: string
+        password:
+          type: string
+      required:
+        - username
+        - password
+
+    AuthResponse:
+      type: object
+      properties:
+        user:
+          $ref: '#/components/schemas/UserInfo'
+        accessToken:
+          type: string
+        refreshToken:
+          type: string
+        expiresIn:
+          type: integer
+
+    UserInfo:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        username:
+          type: string
+        email:
+          type: string
+        nickname:
+          type: string
+        avatar:
+          type: string
+        vipLevel:
+          type: string
+          enum: [free, basic, pro, enterprise]
+        vipExpiry:
+          type: string
+          format: date-time
+        storageUsed:
+          type: integer
+        storageLimit:
+          type: integer
+
+    CreateAlbumRequest:
+      type: object
+      properties:
+        title:
+          type: string
+          maxLength: 200
+        description:
+          type: string
+        templateId:
+          type: string
+          format: uuid
+        settings:
+          type: object
+      required:
+        - title
+
+    UpdateAlbumRequest:
+      type: object
+      properties:
+        title:
+          type: string
+          maxLength: 200
+        description:
+          type: string
+        coverImage:
+          type: string
+        settings:
+          type: object
+        status:
+          type: string
+          enum: [draft, published, archived]
+
+    AlbumResponse:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        userId:
+          type: string
+          format: uuid
+        title:
+          type: string
+        description:
+          type: string
+        coverImage:
+          type: string
+        templateId:
+          type: string
+        settings:
+          type: object
+        status:
+          type: string
+        viewCount:
+          type: integer
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+
+    AlbumDetailResponse:
+      allOf:
+        - $ref: '#/components/schemas/AlbumResponse'
+        - type: object
+          properties:
+            pages:
+              type: array
+              items:
+                $ref: '#/components/schemas/PageResponse'
+            owner:
+              $ref: '#/components/schemas/UserInfo'
+
+    AlbumListResponse:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/AlbumResponse'
+        total:
+          type: integer
+        page:
+          type: integer
+        limit:
+          type: integer
+
+    CreatePageRequest:
+      type: object
+      properties:
+        title:
+          type: string
+        content:
+          type: string
+        layout:
+          type: object
+        styles:
+          type: object
+        orderIndex:
+          type: integer
+
+    PageResponse:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        albumId:
+          type: string
+          format: uuid
+        orderIndex:
+          type: integer
+        title:
+          type: string
+        content:
+          type: string
+        layout:
+          type: object
+        styles:
+          type: object
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+
+    PageListResponse:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/PageResponse'
+        total:
+          type: integer
+
+    CreateShareRequest:
+      type: object
+      properties:
+        password:
+          type: string
+        expiry:
+          type: string
+          format: date-time
+        maxViews:
+          type: integer
+        allowDownload:
+          type: boolean
+
+    ShareResponse:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        shortCode:
+          type: string
+        shareUrl:
+          type: string
+        password:
+          type: string
+        expiry:
+          type: string
+          format: date-time
+        maxViews:
+          type: integer
+        viewCount:
+          type: integer
+        allowDownload:
+          type: boolean
+        createdAt:
+          type: string
+          format: date-time
+
+    MediaResponse:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        url:
+          type: string
+        cdnUrl:
+          type: string
+        originalName:
+          type: string
+        fileType:
+          type: string
+        fileSize:
+          type: integer
+        metadata:
+          type: object
+
+    AIEnhanceRequest:
+      type: object
+      properties:
+        albumId:
+          type: string
+          format: uuid
+        taskType:
+          type: string
+          enum: [enhance, generate, optimize]
+        input:
+          type: object
+      required:
+        - taskType
+        - input
+
+    AITaskResponse:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        taskType:
+          type: string
+        status:
+          type: string
+          enum: [pending, processing, completed, failed]
+        input:
+          type: object
+        output:
+          type: object
+        credits:
+          type: integer
+        createdAt:
+          type: string
+          format: date-time
+
+    TemplateListResponse:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/TemplateResponse'
+        total:
+          type: integer
+
+    TemplateResponse:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        description:
+          type: string
+        thumbnail:
+          type: string
+        isPremium:
+          type: boolean
+        usageCount:
+          type: integer
+
+    CreateVipPaymentRequest:
+      type: object
+      properties:
+        plan:
+          type: string
+          enum: [basic, pro, enterprise]
+        period:
+          type: string
+          enum: [monthly, quarterly, yearly]
+        paymentMethod:
+          type: string
+          enum: [alipay, wechat]
+      required:
+        - plan
+        - period
+        - paymentMethod
+
+    PaymentResponse:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        orderId:
+          type: string
+        amount:
+          type: number
+        status:
+          type: string
+        paymentUrl:
+          type: string
+        qrCode:
+          type: string
+
+    ErrorResponse:
+      type: object
+      properties:
+        error:
+          type: object
+          properties:
+            code:
+              type: string
+            message:
+              type: string
+            details:
+              type: object
+
+  responses:
+    BadRequest:
+      description: 请求参数错误
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+
+    Unauthorized:
+      description: 未授权
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+
+    NotFound:
+      description: 资源不存在
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
